@@ -1,0 +1,61 @@
+{
+  "allowlist_tests": [
+    {
+      "domain": "en.wikipedia.org",
+      "expected_action": "ALLOW",
+      "description": "Educational domain should be allowed even if someone tries to block wikipedia.org"
+    },
+    {
+      "domain": "khanacademy.org",
+      "expected_action": "ALLOW",
+      "description": "Base educational domain should be allowed"
+    }
+  ],
+  "block_tests": [
+    {
+      "domain": "explicit-dating.biz",
+      "category": "explicit_sexual",
+      "expected_action": "BLOCK_SINKHOLE",
+      "description": "Blocked explicit category should sinkhole to 0.0.0.0"
+    },
+    {
+      "domain": "cloudflare-dns.com",
+      "expected_action": "BLOCK_SINKHOLE",
+      "description": "DoH bootstrap domain should be sinkholed to prevent bypass"
+    },
+    {
+      "domain": "pornhub.com",
+      "expected_action": "BLOCK_SINKHOLE",
+      "description": "Adult seed domain should be sinkholed"
+    }
+  ],
+  "safesearch_tests": [
+    {
+      "domain": "www.google.com",
+      "expected_action": "REWRITE_SAFESEARCH",
+      "expected_ip_v4": "216.239.38.120",
+      "expected_ip_v6": "2001:4860:4806::78"
+    },
+    {
+      "domain": "google.co.uk",
+      "expected_action": "REWRITE_SAFESEARCH",
+      "expected_ip_v4": "216.239.38.120"
+    },
+    {
+      "domain": "youtube.com",
+      "expected_action": "REWRITE_SAFESEARCH",
+      "expected_ip_v4": "216.239.38.119",
+      "expected_ip_v6": "2001:4860:4806::77"
+    },
+    {
+      "domain": "bing.com",
+      "expected_action": "REWRITE_SAFESEARCH",
+      "expected_ip_v4": "204.79.197.220"
+    },
+    {
+      "domain": "duckduckgo.com",
+      "expected_action": "REWRITE_SAFESEARCH",
+      "expected_ip_v4": "52.142.124.215"
+    }
+  ]
+}

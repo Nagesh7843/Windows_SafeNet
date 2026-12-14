@@ -1,0 +1,56 @@
+[
+  {
+    "id": "adult",
+    "title": "Adult Websites",
+    "description": "General adult and age-restricted web portals",
+    "default_enabled": true
+  },
+  {
+    "id": "pornography",
+    "title": "Pornography",
+    "description": "Sexually explicit videos, images, and content",
+    "default_enabled": true
+  },
+  {
+    "id": "explicit_sexual",
+    "title": "Explicit Content",
+    "description": "Adult dating, erotica, and uncensored content",
+    "default_enabled": true
+  },
+  {
+    "id": "gambling",
+    "title": "Gambling & Betting",
+    "description": "Online casinos, sports betting, and lottery portals",
+    "default_enabled": true
+  },
+  {
+    "id": "malware",
+    "title": "Malware & Trojans",
+    "description": "Command and control servers, malware distribution nodes",
+    "default_enabled": true
+  },
+  {
+    "id": "phishing",
+    "title": "Phishing & Fraud",
+    "description": "Credential harvesting and deceptive financial domains",
+    "default_enabled": true
+  },
+  {
+    "id": "redirects",
+    "title": "Malicious Redirects",
+    "description": "Adware networks, spam redirectors, and pop-ups",
+    "default_enabled": true
+  },
+  {
+    "id": "custom_blocked",
+    "title": "Custom Blocked",
+    "description": "User-specified blacklist rules",
+    "default_enabled": true
+  },
+  {
+    "id": "custom_allowed",
+    "title": "Custom Allowed",
+    "description": "User-specified whitelist exemptions (e.g. education/medical)",
+    "default_enabled": false
+  }
+]

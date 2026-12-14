@@ -1,0 +1,9 @@
+# SafeNet Windows Multi-Platform Security System
+# Requirements specification
+
+PySide6>=6.12.0
+dnspython>=2.8.0
+pywin32>=312
+cryptography>=49.0.0
+requests>=2.34.2
+pytest>=9.2.0

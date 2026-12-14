@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+build_pyinstaller/
+releases/
+*.exe
+*.apk
+*.db
+*.db-shm
+*.db-wal
+*.vbs
+.venv/
+venv/
