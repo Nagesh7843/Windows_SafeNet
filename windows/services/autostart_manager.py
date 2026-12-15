@@ -27,16 +27,51 @@ class AutostartManager:
 
     def install_service_autostart(self) -> bool:
         """
-        Registers an elevated startup task in Windows Task Scheduler.
-        Supports both frozen SafeNet.exe (--service) and Python source runners.
+        Registers a battery-safe, elevated background startup task in Windows Task Scheduler
+        running on BOTH Windows Startup (ONSTART) and User Logon (ONLOGON) with zero window popup.
         """
         if getattr(sys, "frozen", False):
-            task_tr = f'"{sys.executable}" --service'
+            import shutil
+            prog_dir = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "SafeNet"
+            try:
+                prog_dir.mkdir(parents=True, exist_ok=True)
+                svc_exe = prog_dir / "SafeNetService.exe"
+                shutil.copy2(sys.executable, svc_exe)
+                exe_to_run = str(svc_exe)
+            except Exception:
+                exe_to_run = str(sys.executable)
+            action_ps = f"New-ScheduledTaskAction -Execute '{exe_to_run}' -Argument '--service' -WorkingDirectory '{Path(exe_to_run).parent}'"
+            task_tr = f'"{exe_to_run}" --service'
         else:
             runner_vbs = Path(self.workspace_dir) / "windows" / "services" / "run_service.vbs"
             self._create_vbs_runner(runner_vbs)
+            action_ps = f"New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '\"{runner_vbs}\"'"
             task_tr = f'wscript.exe "{runner_vbs}"'
 
+        ps_register = (
+            f"$action = {action_ps}; "
+            "$t1 = New-ScheduledTaskTrigger -AtStartup; "
+            "$t2 = New-ScheduledTaskTrigger -AtLogOn; "
+            "$principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest; "
+            "$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries "
+            "-ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew "
+            "-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable; "
+            f"Register-ScheduledTask -TaskName '{self.SERVICE_TASK_NAME}' -Action $action -Trigger @($t1,$t2) -Principal $principal -Settings $settings -Force | Out-Null"
+        )
+
+        try:
+            res = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_register],
+                capture_output=True, text=True, timeout=15, creationflags=CREATE_NO_WINDOW
+            )
+            if res.returncode == 0:
+                self._logger.info("Successfully registered SafeNet battery-safe boot/logon background task.")
+                return True
+            self._logger.warning(f"Register-ScheduledTask warning: {res.stderr.strip()}")
+        except Exception as e:
+            self._logger.error(f"Error registering scheduled task via PowerShell: {e}")
+
+        # Fallback to schtasks
         cmd = [
             "schtasks", "/Create",
             "/TN", self.SERVICE_TASK_NAME,
@@ -46,17 +81,12 @@ class AutostartManager:
             "/RL", "HIGHEST",
             "/F"
         ]
-
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=10, creationflags=CREATE_NO_WINDOW)
             if res.returncode == 0:
-                self._logger.info("Successfully registered SafeNet boot task in Windows Task Scheduler.")
                 return True
-            else:
-                self._logger.warning(f"schtasks creation warning: {res.stderr.strip()}")
-                return self._install_fallback_task(task_tr)
-        except Exception as e:
-            self._logger.error(f"Error registering autostart task: {e}")
+            return self._install_fallback_task(task_tr)
+        except Exception:
             return False
 
     def _create_vbs_runner(self, vbs_path: Path) -> None:

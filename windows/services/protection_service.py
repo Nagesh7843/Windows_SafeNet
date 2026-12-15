@@ -254,21 +254,17 @@ class SafeNetProtectionService:
 
             # 2. Backup existing DNS configuration BEFORE any adapter modification.
             backup_data = self.dns_configurator.backup_adapter_dns()
-            if not backup_data:
-                self.logger.warning(
-                    "Could not capture DNS backup; skipping adapter DNS changes for safety."
-                )
-                return
+            if backup_data:
+                # 3. Apply SafeNet DNS (127.0.0.1 + Family secondary) with automatic rollback on error.
+                applied = self.dns_configurator.apply_safenet_dns()
+                if not applied or not self.dns_proxy.self_test(timeout=2.0):
+                    self.logger.warning(
+                        "Post-apply DNS verification failed; rolling back to backed-up DNS settings."
+                    )
+                    self.dns_configurator.restore_original_dns()
+                    return
 
-            # 3. Apply SafeNet DNS (127.0.0.1 + Family secondary) with automatic rollback on error.
-            applied = self.dns_configurator.apply_safenet_dns()
-            if not applied or not self.dns_proxy.self_test(timeout=2.0):
-                self.logger.warning(
-                    "Post-apply DNS verification failed; rolling back to backed-up DNS settings."
-                )
-                self.dns_configurator.restore_original_dns()
-                return
-
+            # Always start adapter monitor so Wi-Fi connecting late after boot gets protected automatically
             self.adapter_monitor.start()
             self.firewall_mgr.apply_firewall_rules()
             self.browser_policy_mgr.enforce_doh_disabled()

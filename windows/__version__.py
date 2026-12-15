@@ -3,6 +3,6 @@ SafeNet Multi-Platform Security - Windows Edition
 Version Specification
 """
 
-__version__ = "2.2.0"
-__release_name__ = "Silent Boot Protection & Consumer Liquid Glass Release"
-__build__ = "2026.12.14"
+__version__ = "2.3.0"
+__release_name__ = "Battery-Safe Silent Boot & Offline Readiness Release"
+__build__ = "2026.12.15"

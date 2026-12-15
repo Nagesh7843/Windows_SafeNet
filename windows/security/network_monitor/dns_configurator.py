@@ -240,11 +240,11 @@ class DnsConfigurator:
     def verify_local_dns_ready(self, dns_ip: str = "127.0.0.1", port: int = 53, timeout: float = 1.5) -> bool:
         """
         Pre-flight probe before pointing Windows adapters to 127.0.0.1.
-        Prevents leaving Ethernet/Wi-Fi without internet if local port 53 is unreachable.
+        Queries a local sinkhole domain so it validates local proxy health even before Wi-Fi connects at boot.
         """
         sock = None
         try:
-            q = dns.message.make_query("dns.msftncsi.com", dns.rdatatype.A)
+            q = dns.message.make_query("pornhub.com", dns.rdatatype.A)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(timeout)
             sock.sendto(q.to_wire(), (dns_ip, port))

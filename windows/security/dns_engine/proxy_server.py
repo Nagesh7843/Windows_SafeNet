@@ -138,12 +138,13 @@ class LocalDnsProxy:
     def self_test(self, timeout: float = 2.0) -> bool:
         """
         Verifies this local proxy socket is actively accepting queries without stalling.
+        Uses a local sinkhole lookup so pre-Wi-Fi boot checks succeed offline.
         """
         if not self._running:
             return False
         sock = None
         try:
-            q = dns.message.make_query("dns.msftncsi.com", dns.rdatatype.A)
+            q = dns.message.make_query("pornhub.com", dns.rdatatype.A)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(timeout)
             sock.sendto(q.to_wire(), (self.host, self.port))
