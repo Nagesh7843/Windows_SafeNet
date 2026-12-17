@@ -104,6 +104,8 @@ def test_browser_policy_manager():
     assert "Google Chrome" in status
     assert "Microsoft Edge" in status
     assert "Opera" in status
+    assert "Cent Browser" in status
+    assert "UC Browser" in status
     assert "Mozilla Firefox" in status
 
 

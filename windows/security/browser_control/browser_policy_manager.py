@@ -18,9 +18,19 @@ class WindowsBrowserPolicyManager:
         "Opera GX": r"SOFTWARE\Policies\Opera Software\Opera GX",
         "Vivaldi": r"SOFTWARE\Policies\Vivaldi",
         "Chromium": r"SOFTWARE\Policies\Chromium",
+        "Cent Browser": r"SOFTWARE\Policies\CentBrowser",
+        "UC Browser": r"SOFTWARE\Policies\UCBrowser",
+        "Thorium": r"SOFTWARE\Policies\Thorium",
+        "Torch": r"SOFTWARE\Policies\Torch",
         "Yandex": r"SOFTWARE\Policies\Yandex\YandexBrowser",
     }
 
+    FIREFOX_DOH_KEYS = {
+        "Mozilla Firefox": r"SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS",
+        "LibreWolf": r"SOFTWARE\Policies\LibreWolf\DNSOverHTTPS",
+        "Waterfox": r"SOFTWARE\Policies\Waterfox\DNSOverHTTPS",
+        "Floorp": r"SOFTWARE\Policies\Ablaze\Floorp\DNSOverHTTPS",
+    }
     FIREFOX_DOH_KEY = r"SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS"
 
     def __init__(self):
@@ -37,10 +47,11 @@ class WindowsBrowserPolicyManager:
             ok_hkcu = self._write_chromium_doh_policy(winreg.HKEY_CURRENT_USER, subkey, browser_name)
             results[browser_name] = ok_hklm or ok_hkcu
 
-        results["Mozilla Firefox"] = (
-            self._write_firefox_doh_policy(winreg.HKEY_LOCAL_MACHINE)
-            or self._write_firefox_doh_policy(winreg.HKEY_CURRENT_USER)
-        )
+        for ff_name, ff_key in self.FIREFOX_DOH_KEYS.items():
+            results[ff_name] = (
+                self._write_firefox_doh_policy(winreg.HKEY_LOCAL_MACHINE, ff_key)
+                or self._write_firefox_doh_policy(winreg.HKEY_CURRENT_USER, ff_key)
+            )
         return results
 
     def _write_chromium_doh_policy(self, hive: int, subkey: str, browser_name: str) -> bool:
@@ -65,11 +76,11 @@ class WindowsBrowserPolicyManager:
             self._logger.debug(f"Policy write note for {browser_name}: {e}")
             return False
 
-    def _write_firefox_doh_policy(self, hive: int) -> bool:
+    def _write_firefox_doh_policy(self, hive: int, subkey: str = FIREFOX_DOH_KEY) -> bool:
         try:
             key = winreg.CreateKeyEx(
                 hive,
-                self.FIREFOX_DOH_KEY,
+                subkey,
                 0,
                 winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY
             )
@@ -144,16 +155,17 @@ class WindowsBrowserPolicyManager:
                     pass
             status[browser_name] = browser_info
 
-        ff_info = {"installed": False, "doh_mode": "default", "incognito_disabled": False}
-        for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-            try:
-                key = winreg.OpenKey(hive, self.FIREFOX_DOH_KEY, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
-                ff_info["installed"] = True
-                en, _ = winreg.QueryValueEx(key, "Enabled")
-                if int(en) == 0:
-                    ff_info["doh_mode"] = "off"
-                winreg.CloseKey(key)
-            except Exception:
-                pass
-        status["Mozilla Firefox"] = ff_info
+        for ff_name, ff_key in self.FIREFOX_DOH_KEYS.items():
+            ff_info = {"installed": False, "doh_mode": "default", "incognito_disabled": False}
+            for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+                try:
+                    key = winreg.OpenKey(hive, ff_key, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+                    ff_info["installed"] = True
+                    en, _ = winreg.QueryValueEx(key, "Enabled")
+                    if int(en) == 0:
+                        ff_info["doh_mode"] = "off"
+                    winreg.CloseKey(key)
+                except Exception:
+                    pass
+            status[ff_name] = ff_info
         return status
