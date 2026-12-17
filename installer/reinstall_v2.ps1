@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 # 1. Stop any running SafeNet executables (including elevated ones)
-Get-Process -Name "SafeNet", "SafeNet_v2", "SafeNet_v2.1", "SafeNet_v2.2", "SafeNet_v2.3", "SafeNetService" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -Name "SafeNet", "SafeNet_v2", "SafeNet_v2.1", "SafeNet_v2.2", "SafeNet_v2.3", "SafeNet_v2.4", "SafeNetService" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 1000
 
 # 2. Remove legacy startup registrations & older executables
@@ -18,10 +18,10 @@ schtasks /Delete /TN "SafeNetProtectionService" /F 2>$null | Out-Null
 $ErrorActionPreference = $prevEap
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "SafeNetSecurity" -ErrorAction SilentlyContinue
 
-$instExe = Join-Path $InstDir "SafeNet_v2.3.exe"
+$instExe = Join-Path $InstDir "SafeNet_v2.4.exe"
 $svcDir = Join-Path $env:ProgramData "SafeNet"
 $svcExe = Join-Path $svcDir "SafeNetService.exe"
-$srcExe = "D:\safe_pc_app\releases\SafeNet_v2.3.exe"
+$srcExe = "D:\safe_pc_app\releases\SafeNet_v2.4.exe"
 
 if (Test-Path $InstDir) {
     Get-ChildItem -Path $InstDir -Filter "*.exe" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -31,7 +31,7 @@ New-Item -ItemType Directory -Path $svcDir -Force | Out-Null
 if (Test-Path "D:\safe_pc_app\dist") {
     Remove-Item -Path "D:\safe_pc_app\dist" -Recurse -Force -ErrorAction SilentlyContinue
 }
-foreach ($oldRel in @("SafeNet.exe", "SafeNet_v2.exe", "SafeNet_v2.1.exe", "SafeNet_v2.2.exe")) {
+foreach ($oldRel in @("SafeNet.exe", "SafeNet_v2.exe", "SafeNet_v2.1.exe", "SafeNet_v2.2.exe", "SafeNet_v2.3.exe")) {
     $p = Join-Path "D:\safe_pc_app\releases" $oldRel
     if (Test-Path $p) { Remove-Item -Path $p -Force -ErrorAction SilentlyContinue }
 }

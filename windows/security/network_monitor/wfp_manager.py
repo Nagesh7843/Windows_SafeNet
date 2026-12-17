@@ -27,8 +27,10 @@ class WfpFirewallManager:
     UNFILTERED_PUBLIC_DNS_IPS = (
         "8.8.8.8,8.8.4.4,"
         "1.1.1.1,1.0.0.1,"
+        "104.16.248.249,104.16.249.249,"
         "9.9.9.10,149.112.112.10,"
-        "208.67.222.222,208.67.220.220"
+        "208.67.222.222,208.67.220.220,"
+        "94.140.14.14,94.140.15.15"
     )
 
     RULES = [
@@ -58,6 +60,24 @@ class WfpFirewallManager:
             "action": "block",
             "direction": "out",
             "description": "SafeNet Anti-Bypass: Blocks unfiltered DNS-over-TLS (port 853)"
+        },
+        {
+            "name": "SafeNet-Block-Unfiltered-DoH-TCP",
+            "protocol": "TCP",
+            "remoteport": "443",
+            "remoteip": UNFILTERED_PUBLIC_DNS_IPS,
+            "action": "block",
+            "direction": "out",
+            "description": "SafeNet Anti-Bypass: Blocks browser DoH bypass to unfiltered public DNS IPs (TCP 443)"
+        },
+        {
+            "name": "SafeNet-Block-Unfiltered-DoH-UDP",
+            "protocol": "UDP",
+            "remoteport": "443",
+            "remoteip": UNFILTERED_PUBLIC_DNS_IPS,
+            "action": "block",
+            "direction": "out",
+            "description": "SafeNet Anti-Bypass: Blocks browser QUIC DoH bypass to unfiltered public DNS IPs (UDP 443)"
         }
     ]
 

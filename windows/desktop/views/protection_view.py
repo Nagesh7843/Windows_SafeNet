@@ -149,7 +149,7 @@ class ProtectionView(QWidget):
         # Browser policy status + button
         br_row = QHBoxLayout()
         br_text = QVBoxLayout()
-        br_title = QLabel("Browser Protection (Chrome · Edge · Brave)")
+        br_title = QLabel("Browser Protection (Chrome · Edge · Opera · Brave · Firefox)")
         br_title.setObjectName("CardTitle")
         self.lbl_browser_guard = QLabel("Prevents private browser bypasses when enabled as Administrator")
         self.lbl_browser_guard.setObjectName("PageSubtitle")

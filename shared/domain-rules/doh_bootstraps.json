@@ -1,10 +1,23 @@
 [
   "cloudflare-dns.com",
+  "chrome.cloudflare-dns.com",
+  "mozilla.cloudflare-dns.com",
+  "1dot1dot1dot1.cloudflare-dns.com",
+  "dns.cloudflare.com",
   "dns.google",
   "dns.quad9.net",
+  "dns9.quad9.net",
+  "dns10.quad9.net",
+  "dns11.quad9.net",
   "doh.cleanbrowsing.org",
   "dns.nextdns.io",
+  "firefox.dns.nextdns.io",
   "doh.mullvad.net",
   "dns.adguard-dns.com",
-  "dns-family.adguard.com"
+  "dns-family.adguard.com",
+  "dns.opendns.com",
+  "doh.opendns.com",
+  "dns.umbrella.com",
+  "doh.dns.sb",
+  "doh.opera.com"
 ]

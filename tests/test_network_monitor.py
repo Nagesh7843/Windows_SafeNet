@@ -36,7 +36,7 @@ def test_dns_configurator_backup(temp_dir):
 
 def test_wfp_firewall_manager():
     mgr = WfpFirewallManager()
-    assert len(mgr.RULES) == 3
+    assert len(mgr.RULES) == 5
     assert mgr.RULES[0]["remoteport"] == "53"
     assert "SafeNet-Block-Outbound-DNS-UDP" in mgr.LEGACY_RULE_NAMES
     # Ensure LAN, loopback, and Family DNS are NEVER in blocked IPs
@@ -50,6 +50,7 @@ def test_wfp_firewall_manager():
     status = mgr.verify_firewall_rules()
     assert isinstance(status, dict)
     assert "SafeNet-Block-Unfiltered-DNS-UDP" in status
+    assert "SafeNet-Block-Unfiltered-DoH-TCP" in status
 
 
 def test_dns_configurator_falls_back_when_proxy_offline(temp_dir, monkeypatch):
@@ -102,6 +103,37 @@ def test_browser_policy_manager():
     assert isinstance(status, dict)
     assert "Google Chrome" in status
     assert "Microsoft Edge" in status
+    assert "Opera" in status
+    assert "Mozilla Firefox" in status
+
+
+def test_is_safenet_dns_active_checks_only_active_adapters(temp_dir, monkeypatch):
+    cfg = DnsConfigurator(backup_dir=temp_dir)
+    monkeypatch.setattr(cfg, "get_active_adapters", lambda: [{"Name": "Wi-Fi", "AdapterGuid": "{ACTIVE-GUID}"}])
+
+    class FakeKey:
+        def __init__(self, path):
+            self.path = path
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            pass
+
+    def fake_open_key(hive, subkey):
+        if subkey.endswith("{ACTIVE-GUID}"):
+            return FakeKey("{ACTIVE-GUID}")
+        if subkey.endswith("Interfaces"):
+            return FakeKey("Interfaces")
+        raise FileNotFoundError(subkey)
+
+    def fake_query_value(key, name):
+        # Active adapter has 1.1.1.3 only -> must NOT falsely report 127.0.0.1 active
+        return ("1.1.1.3,1.0.0.3", 1)
+
+    import winreg
+    monkeypatch.setattr(winreg, "OpenKey", fake_open_key)
+    monkeypatch.setattr(winreg, "QueryValueEx", fake_query_value)
+    assert cfg.is_safenet_dns_active() is False
 
 
 def test_service_blocks_dns_changes_when_proxy_unhealthy(tmp_path, monkeypatch):

@@ -83,11 +83,13 @@ def _get_active_adapters_ctypes() -> List[Dict[str, Any]]:
             if addr.OperStatus == 1 and addr.IfType != 24:
                 name = addr.FriendlyName or ""
                 desc = addr.Description or ""
+                guid = addr.AdapterName.decode("ascii", errors="ignore") if addr.AdapterName else ""
                 combined = f"{name} {desc}".lower()
                 if name and not any(k in combined for k in VIRTUAL_ADAPTER_KEYWORDS):
                     adapters.append({
                         "Name": name,
                         "InterfaceDescription": desc,
+                        "AdapterGuid": guid,
                         "Status": "Up",
                         "LinkSpeed": ""
                     })
@@ -136,23 +138,35 @@ class DnsConfigurator:
 
     def is_safenet_dns_active(self, adapter_alias: Optional[str] = None, dns_ip: str = "127.0.0.1") -> bool:
         """
-        Verifies if SafeNet local DNS (127.0.0.1) is actively configured on network interfaces.
-        Uses fast winreg check to avoid subprocess overhead.
+        Verifies if SafeNet local DNS (127.0.0.1) is configured on EVERY active
+        physical network adapter (ignoring stale/disconnected registry interfaces).
         """
         try:
             import winreg
+            active = self.get_active_adapters()
+            if adapter_alias:
+                active = [a for a in active if a.get("Name") == adapter_alias]
+            guids = [a.get("AdapterGuid") for a in active if a.get("AdapterGuid")]
+            if not guids:
+                return False
+
             interfaces_key = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces"
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, interfaces_key) as key:
-                num_subkeys = winreg.QueryInfoKey(key)[0]
-                for i in range(num_subkeys):
-                    subkey_name = winreg.EnumKey(key, i)
-                    with winreg.OpenKey(key, subkey_name) as sub:
+                for guid in guids:
+                    matched_on_iface = False
+                    for candidate in (guid, guid.lower(), guid.upper()):
                         try:
-                            ns, _ = winreg.QueryValueEx(sub, "NameServer")
-                            if ns and dns_ip in ns:
-                                return True
+                            with winreg.OpenKey(key, candidate) as sub:
+                                ns, _ = winreg.QueryValueEx(sub, "NameServer")
+                                servers = [s.strip() for s in str(ns).replace(",", " ").split() if s.strip()]
+                                if dns_ip in servers:
+                                    matched_on_iface = True
+                                    break
                         except Exception:
                             pass
+                    if not matched_on_iface:
+                        return False
+            return True
         except Exception:
             pass
         return False
@@ -240,11 +254,11 @@ class DnsConfigurator:
     def verify_local_dns_ready(self, dns_ip: str = "127.0.0.1", port: int = 53, timeout: float = 1.5) -> bool:
         """
         Pre-flight probe before pointing Windows adapters to 127.0.0.1.
-        Queries a local sinkhole domain so it validates local proxy health even before Wi-Fi connects at boot.
+        Uses the local SafeNet healthcheck name so probes never log fake block events.
         """
         sock = None
         try:
-            q = dns.message.make_query("pornhub.com", dns.rdatatype.A)
+            q = dns.message.make_query("healthcheck.safenet.internal", dns.rdatatype.A)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(timeout)
             sock.sendto(q.to_wire(), (dns_ip, port))

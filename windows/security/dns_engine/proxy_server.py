@@ -37,9 +37,11 @@ class LocalDnsProxy:
         self._udp_sock: Optional[socket.socket] = None
         self._udp6_sock: Optional[socket.socket] = None
         self._tcp_sock: Optional[socket.socket] = None
+        self._tcp6_sock: Optional[socket.socket] = None
         self._udp_thread: Optional[threading.Thread] = None
         self._udp6_thread: Optional[threading.Thread] = None
         self._tcp_thread: Optional[threading.Thread] = None
+        self._tcp6_thread: Optional[threading.Thread] = None
         self._executor: Optional[ThreadPoolExecutor] = None
         self._logger = logging.getLogger("SafeNet.DnsProxy")
 
@@ -77,7 +79,7 @@ class LocalDnsProxy:
         self._udp_thread.start()
         self._tcp_thread.start()
 
-        # Optional dual-stack IPv6 loopback listener so IPv6-capable ISPs use SafeNet too
+        # Optional dual-stack IPv6 loopback listeners so IPv6-capable ISPs & all browsers use SafeNet too
         if self.host == "127.0.0.1":
             try:
                 self._udp6_sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
@@ -91,13 +93,34 @@ class LocalDnsProxy:
                 )
                 self._udp6_thread.start()
             except Exception as e:
-                self._logger.debug(f"Optional IPv6 loopback listener skipped: {e}")
+                self._logger.debug(f"Optional IPv6 UDP loopback listener skipped: {e}")
                 if self._udp6_sock:
                     try:
                         self._udp6_sock.close()
                     except Exception:
                         pass
                     self._udp6_sock = None
+
+            try:
+                self._tcp6_sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+                self._tcp6_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                self._tcp6_sock.bind(("::1", self.port))
+                self._tcp6_sock.listen(20)
+                self._tcp6_sock.settimeout(1.0)
+                self._tcp6_thread = threading.Thread(
+                    target=self._tcp6_worker,
+                    daemon=True,
+                    name="SafeNet-DnsTcp6"
+                )
+                self._tcp6_thread.start()
+            except Exception as e:
+                self._logger.debug(f"Optional IPv6 TCP loopback listener skipped: {e}")
+                if self._tcp6_sock:
+                    try:
+                        self._tcp6_sock.close()
+                    except Exception:
+                        pass
+                    self._tcp6_sock = None
 
         self._logger.info(f"Local DNS Proxy active on {self.host}:{self.port} (UDP/TCP)")
 
@@ -125,6 +148,13 @@ class LocalDnsProxy:
                 pass
             self._tcp_sock = None
 
+        if self._tcp6_sock:
+            try:
+                self._tcp6_sock.close()
+            except Exception:
+                pass
+            self._tcp6_sock = None
+
         if self._udp_thread and self._udp_thread.is_alive():
             self._udp_thread.join(timeout=1.0)
         if self._tcp_thread and self._tcp_thread.is_alive():
@@ -144,7 +174,7 @@ class LocalDnsProxy:
             return False
         sock = None
         try:
-            q = dns.message.make_query("pornhub.com", dns.rdatatype.A)
+            q = dns.message.make_query("healthcheck.safenet.internal", dns.rdatatype.A)
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(timeout)
             sock.sendto(q.to_wire(), (self.host, self.port))
@@ -170,6 +200,10 @@ class LocalDnsProxy:
 
         qname = dns_packet.qname
         is_ipv6 = (dns_packet.qtype == dns.rdatatype.AAAA)
+
+        # Internal offline readiness probe (does not pollute user block logs or require internet)
+        if qname.rstrip(".").lower() == "healthcheck.safenet.internal":
+            return DnsPacket.build_synthetic_response(dns_packet, "::1" if is_ipv6 else "127.0.0.1")
 
         # Evaluate domain policy
         evaluation = self.filter_engine.evaluate(qname, is_ipv6=is_ipv6)
@@ -238,6 +272,23 @@ class LocalDnsProxy:
             except Exception as e:
                 if self._running:
                     self._logger.debug(f"UDP proxy exception: {e}")
+
+    def _tcp6_worker(self) -> None:
+        while self._running:
+            try:
+                if not self._tcp6_sock:
+                    break
+                client_sock, addr = self._tcp6_sock.accept()
+                threading.Thread(
+                    target=self._handle_tcp_client,
+                    args=(client_sock, addr),
+                    daemon=True
+                ).start()
+            except socket.timeout:
+                continue
+            except Exception as e:
+                if self._running:
+                    self._logger.debug(f"TCP6 accept exception: {e}")
 
     def _tcp_worker(self) -> None:
         while self._running:
